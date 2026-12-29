@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.DS_Store
+
+# 忽略本地下载的大体积 PDF/XBRL 报告与底表历史备份
+reports/
+baseline_holdings_backup_*.json

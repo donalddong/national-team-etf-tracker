@@ -1,0 +1,9 @@
+akshare
+pandas
+numpy
+requests
+pdfplumber
+beautifulsoup4
+lxml
+streamlit
+plotly

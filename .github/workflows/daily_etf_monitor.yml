@@ -1,0 +1,46 @@
+name: Daily National Team ETF Monitor
+
+on:
+  schedule:
+    # UTC 00:40 = 北京时间 08:40，每周一至周五运行（避开夜间交易所份额未刷新窗口）
+    - cron: "40 0 * * 1-5"
+  workflow_dispatch: # 允许在 GitHub 网页端随时手动点按钮触发
+
+permissions:
+  contents: write
+
+jobs:
+  run-monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install akshare pandas numpy requests
+
+      - name: Run 23-ETF tracking pipeline & refresh dynamic dashboard
+        env:
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          FEISHU_SECRET: ${{ secrets.FEISHU_SECRET }}
+          WECOM_WEBHOOK_URL: ${{ secrets.WECOM_WEBHOOK_URL }}
+        run: |
+          python national_team_etf_monitor.py
+          python apply_verified_baseline.py
+          python build_dynamic_dashboard.py
+
+      - name: Persist updated SQLite database and static dashboard back to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add etf_tracker.db baseline_holdings.json docs/index.html
+          git diff --staged --quiet || git commit -m "data: update daily 23-ETF snapshot and dashboard [skip ci]"
+          git push
