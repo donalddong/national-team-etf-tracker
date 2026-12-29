@@ -25,13 +25,17 @@ def build_payload() -> dict:
     df["nav_used"] = df["nav"].fillna(df["close_price"])
     df = df.sort_values(["code", "trade_date"]).copy()
 
-    # Compute daily metrics per ETF (only diff consecutive days where BOTH days have shares!)
+    dates = sorted(df["trade_date"].unique().tolist())
+    prev_market_date = {dates[i]: dates[i - 1] for i in range(1, len(dates))}
+
+    # Compute daily metrics per ETF (STRICTLY only diff two adjacent market trading days where BOTH have shares!)
     def _enrich(g: pd.DataFrame) -> pd.DataFrame:
         g = g.sort_values("trade_date").copy()
-        # Only compute day-over-day delta when previous calendar trading row ALSO has total_shares
         prev_sh = g["total_shares"].shift(1)
+        prev_dt = g["trade_date"].shift(1)
+        is_adjacent = g["trade_date"].map(prev_market_date) == prev_dt
         g["delta_shares"] = np.where(
-            g["total_shares"].notna() & prev_sh.notna(),
+            is_adjacent & g["total_shares"].notna() & prev_sh.notna(),
             g["total_shares"] - prev_sh,
             np.nan,
         )
@@ -47,8 +51,6 @@ def build_payload() -> dict:
     for code, g in df.groupby("code", sort=False):
         parts.append(_enrich(g))
     full = pd.concat(parts, ignore_index=True)
-
-    dates = sorted(full["trade_date"].unique().tolist())
 
     # Daily series per ETF (compact format for frontend)
     series_by_code = {}
